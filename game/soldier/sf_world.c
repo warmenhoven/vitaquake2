@@ -224,9 +224,10 @@ SF_TriggerIn(const vec3_t at, float size)
 	return NULL;
 }
 
-/* The button is pressed. What is worked is a trigger he stands at, else what
+/* The button is pressed. What is worked is a trigger he stands in (there is
+ * one on each side of many a door, and only one of them opens it), else what
  * he faces most of the solid ones in reach, else what he looks at - which may
- * be a trigger too, before him and not around him. */
+ * be a trigger too, before him or beside him. */
 void
 SF_PressUse(edict_t *ent)
 {
@@ -239,7 +240,7 @@ SF_PressUse(edict_t *ent)
 	VectorCopy(ent->s.origin, eye);
 	eye[2] += ent->viewheight;
 	AngleVectors(ent->client->v_angle, forward, NULL, NULL);
-	best = SF_TriggerIn(ent->s.origin, 32);
+	best = SF_TriggerIn(eye, 16);
 
 	if (!best)
 	{
@@ -313,6 +314,7 @@ SF_PressUse(edict_t *ent)
 		{
 			VectorMA(eye, 40, forward, end);
 			best = SF_TriggerIn(end, 20);
+			best = best ? best : SF_TriggerIn(ent->s.origin, 32);
 		}
 	}
 

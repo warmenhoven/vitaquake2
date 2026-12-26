@@ -702,7 +702,16 @@ what is read from files is found again by its name. What a script has
 somebody do is an order (`sf_script.h`) by its number in `sf_acts.c`, and
 he goes on with what he was at when he has none left. A script says a line
 by its number in `strip/*.sp`, and ends a level by naming the next one and
-putting up a menu. One that makes no sense stops, and says where.
+putting up a menu. One that makes no sense stops, and says where. Who is
+not alive to do his has
+done it (`SF_OrdersEnd`): a script waits for all it told somebody. An order
+with 0x100 is to kill its target, which one shot does then; other shots in a
+scene are for show and spare who has something to do yet (`SF_Spared`).
+
+A mission is lost with too many who were not to die: `maxDeadHostages` of
+the level, 3 without, and any of the police the player kills
+(`SF_FriendLost`, `SF_AllLost`). What a level says of somebody
+(`spawnflags`) is in `P_FLAGS`; `spawnflags` itself is cleared.
 
 What is heard of a level is in sets by name (`sound/sound.ams`,
 `qcommon/soundsets.c`): of a part of it, of a thing in it, and of a door.

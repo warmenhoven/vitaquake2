@@ -356,6 +356,7 @@ typedef struct
 	float scale; /* (Heretic II: how large a fire or a puff of smoke is) */
 	char *pain_target; /* (Heretic II: what a hurt monster sets off) */
 	int noweapons;
+	int maxdeadhostages; /* (Soldier of Fortune) */
 	char *soundname, *musicset;
 	int startmusic;
 	char *does[7]; /* (moveaction, waitaction1 to 6) */
@@ -1159,6 +1160,7 @@ void SF_SmartDoor(edict_t *self, edict_t *activator);
 qboolean SF_LockedDoor(edict_t *self, const edict_t *other);
 void SF_DoorClose(edict_t *self);
 char *SF_Message(int id);
+void SF_Tell(edict_t *who, int id);
 void SF_FireRocket(edict_t *self, vec3_t start, vec3_t dir, int damage);
 void SF_EventSound(edict_t *ent, const char *what);
 void SF_FillClip(gclient_t *client, const gitem_t *item);
@@ -1234,6 +1236,13 @@ qboolean SF_SameSide(const edict_t *a, const edict_t *b);
 void SF_Bullet(edict_t *self, vec3_t start, vec3_t aim, int damage, int kick,
 		float spread, float range, int mod);
 int SF_ToPlayer(int damage);
+qboolean SF_LooksUp(void);
+void SF_FriendHit(const edict_t *targ, edict_t *attacker);
+void SF_FriendLost(void);
+void SF_AllLost(void);
+void SF_MayLose(int friends);
+void SF_MissionFailed(void);
+qboolean SF_Spared(const edict_t *targ, const edict_t *attacker);
 void SF_Wound(edict_t *who, const char *part, int damage, vec3_t dir, vec3_t point, qboolean heavy);
 void SF_SplitUse(edict_t *self, edict_t *other, edict_t *activator);
 void SF_TearApart(edict_t *who, vec3_t from);

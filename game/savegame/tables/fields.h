@@ -107,6 +107,7 @@
 {"musicset", STOFS(musicset), F_LSTRING, FFL_SPAWNTEMP},
 {"startmusic", STOFS(startmusic), F_INT, FFL_SPAWNTEMP},
 {"noweapons", STOFS(noweapons), F_INT, FFL_SPAWNTEMP},
+{"maxdeadhostages", STOFS(maxdeadhostages), F_INT, FFL_SPAWNTEMP},
 {"scripttarget", STOFS(scripttarget), F_LSTRING, FFL_SPAWNTEMP},
 {"parm1", STOFS(parm[0]), F_LSTRING, FFL_SPAWNTEMP},
 {"parm2", STOFS(parm[1]), F_LSTRING, FFL_SPAWNTEMP},

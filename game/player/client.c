@@ -2284,7 +2284,9 @@ ClientThink(edict_t *ent, usercmd_t *ucmd)
 
 		client->oldbuttons = ucmd->buttons;
 		client->ps.pmove.pm_type = PM_FREEZE;
-		client->buttons = client->latched_buttons = 0;
+		/* (the press that ends it is no press of what he stands at) */
+		client->buttons = sof_active ? (ucmd->buttons & BUTTON_USE) : 0;
+		client->latched_buttons = 0;
 		H2_HoldPlayer(ent);
 		return;
 	}

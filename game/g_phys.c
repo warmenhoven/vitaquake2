@@ -675,6 +675,13 @@ SV_Push(edict_t *pusher, vec3_t move, vec3_t amove)
 		   it will definitely be moved */
 		if (check->groundentity != pusher)
 		{
+			/* (the dead of Soldier of Fortune, who do not go
+			   away, are in no door's way) */
+			if (sof_active && (check->svflags & SVF_DEADMONSTER))
+			{
+				continue;
+			}
+
 			/* see if the ent needs to be tested */
 			if ((check->absmin[0] >= realmaxs[0]) ||
 				(check->absmin[1] >= realmaxs[1]) ||

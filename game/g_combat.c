@@ -548,7 +548,12 @@ T_Damage(edict_t *targ, edict_t *inflictor, edict_t *attacker,
 	}
 
 	/* (nobody is hurt who is not let move) */
-	if (targ->client && (H2_Held(targ) || (SF_Held(targ) && (attacker != targ))))
+	if (targ->client && (H2_Held(targ) || (SF_Held(targ) && (attacker != targ) && !SF_LooksUp())))
+	{
+		return;
+	}
+
+	if (sof_active && SF_Spared(targ, attacker))
 	{
 		return;
 	}
@@ -697,6 +702,11 @@ T_Damage(edict_t *targ, edict_t *inflictor, edict_t *attacker,
 		else if (!sof_active) /* (what shoots says what it hits) */
 		{
 			SpawnDamage(te_sparks, point, normal);
+		}
+
+		if (sof_active)
+		{
+			SF_FriendHit(targ, attacker);
 		}
 
 		targ->health = targ->health - take;

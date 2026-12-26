@@ -891,6 +891,36 @@ open(sys.argv[1] + '/h2film/base/autoexec.cfg', 'w').write('alias d1 \"map intro
    # then says that the game is over)
    python3 $T/make_pak.py "$WORK/sofgone" sofgone || fails=$((fails + 1))
    check "core in software: Soldier of Fortune: a death that ends the game" sof_says sofgone 120:13:150 500 "Disconnected from server"
+   # (who dies has done what he was told: a script waits for him)
+   python3 $T/make_pak.py "$WORK/soforder" soforder || fails=$((fails + 1))
+   not_done() { ! sof_says soforder 1:7:1 500 "He is done"; }
+   check "core in software: Soldier of Fortune: who is told to go far is not there yet" not_done
+   check "core in software: ...and who dies on the way is not waited for" sof_says soforder 120:13:330 500 "He is done"
+   # (...and one shot is enough for whom he is told to kill)
+   python3 $T/make_pak.py "$WORK/sofkill" sofkill || fails=$((fails + 1))
+   check "core in software: ...who is told to kill does" sof_says sofkill 1:7:1 400 "The other is dead"
+   # (a hostage, where none may die, and where three may)
+   python3 $T/make_pak.py "$WORK/sofhostage" sofhostage || fails=$((fails + 1))
+   python3 $T/make_pak.py "$WORK/sofhostages" sofhostages || fails=$((fails + 1))
+   hostage_lives() { ! sof_says sofhostage 1:7:1 500 "died"; }
+   hostages_left() { sof_says sofhostages 60:13:330 500 "Not her" && ! grep -a -q "died" "$WORK/said.txt"; }
+   check "core in software: Soldier of Fortune: a mission goes on while its hostage lives" hostage_lives
+   check "core in software: ...is lost with her" sof_says sofhostage 60:13:330 500 "Not her" "died"
+   check "core in software: ...and is not when others may be" hostages_left
+   # (a monitor: the key that leaves it does not work what he stands at, and
+   # the next does; who is hurt has left it)
+   python3 $T/make_pak.py "$WORK/sofmonitor" sofmonitor || fails=$((fails + 1))
+   python3 $T/make_pak.py "$WORK/sofbang" sofbang || fails=$((fails + 1))
+   env_keys() { # env_keys KEYS COMMAND...: with those pressed
+      export RHITEST_KEYS=$1; shift
+      "$@"; status=$?
+      unset RHITEST_KEYS
+      return $status
+   }
+   one_press() { ! env_keys 200:101:4 sof_says sofmonitor 1:7:1 400 "He uses it"; }
+   check "core in software: Soldier of Fortune: a monitor is left by the use key alone" one_press
+   check "core in software: ...once" env_keys 200:101:4,260:101:4 sof_says sofmonitor 1:7:1 400 "He uses it"
+   check "core in software: ...and by who is hurt" env_keys 200:101:4 sof_says sofbang 1:7:1 400 "He uses it"
    # (what the use key is for waits for it; a locked door is unlocked by the
    # first press and opened by the second, through the one of the pair that
    # is not the first)
@@ -903,6 +933,13 @@ open(sys.argv[1] + '/h2film/base/autoexec.cfg', 'w').write('alias d1 \"map intro
    check "core in software: Soldier of Fortune's use key: nothing is worked without it" sof_key 10:120:1 0 0
    check "core in software: ...once, and the doors are unlocked" sof_key 100:101:5 1 0
    check "core in software: ...twice, and they are open" sof_key 100:101:5,160:101:5 1 1
+   # (of what is for the key on both sides of a door, his side's is worked)
+   python3 $T/make_pak.py "$WORK/sofsides" sofsides || fails=$((fails + 1))
+   his_side() { env_keys 100:101:5 sof_says sofsides 1:7:1 300 "It opens" && ! grep -a -q "It is locked" "$WORK/said.txt"; }
+   check "core in software: ...and the one he stands at, not the one behind the door" his_side
+   # (a door slides over who lies dead in its way)
+   python3 $T/make_pak.py "$WORK/sofbody" sofbody || fails=$((fails + 1))
+   check "core in software: Soldier of Fortune: the dead hold up no door" sof_says sofbody 200:13:200 500 "The way is free"
    # (a gun that nobody holds turns to the player and shoots, in its second
    # skin, until it is shot to pieces; and Dekker sets one on him once he has
    # had enough, not before)

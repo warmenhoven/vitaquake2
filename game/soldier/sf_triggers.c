@@ -226,6 +226,12 @@ SF_DownTouch(edict_t *self, edict_t *other, cplane_t *plane, csurface_t *surf)
 	other->velocity[2] = -200;
 }
 
+void
+SF_MissionFailed(void)
+{
+	SF_Status(STATUS_FAILED);
+}
+
 /* Time runs: (2) anybody may start it, and stop it, (4) it is there again
  * after that. */
 void

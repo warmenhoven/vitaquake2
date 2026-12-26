@@ -65,6 +65,7 @@ SF_Spawn(edict_t *ent)
 		SF_PrecacheEffects();
 		SF_LevelSounds(st.musicset, st.startmusic);
 		SF_LevelScript(st.script);
+		SF_MayLose(st.maxdeadhostages);
 		ent->style = st.noweapons ? SF_UNARMED : 0;
 		return false;
 	}

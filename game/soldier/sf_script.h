@@ -17,6 +17,10 @@ typedef struct
 	const char *move;
 } sf_act_t;
 
+/* (of an order: "to" is a place and not a way; its target is to die of it) */
+#define ORDER_THERE 1
+#define ORDER_KILLS 2
+
 /* One thing somebody is to do, after those with a lower number. */
 typedef struct
 {
@@ -26,7 +30,7 @@ typedef struct
 	float seconds;		/* less than 0: as long as it takes */
 	float until;
 	int begun;
-	int goes, absolute;
+	int goes, absolute;	/* (ORDER_THERE, ORDER_KILLS) */
 	vec3_t to, from;
 	int target;
 	int script, var;	/* who hears of its end */
@@ -37,6 +41,7 @@ extern const sf_act_t sf_acts[];
 /* the first of what somebody is to do, or NULL */
 sf_order_t *SF_Orders(const edict_t *ent);
 void SF_OrderDone(sf_order_t *order);
+void SF_OrdersEnd(const edict_t *ent);
 /* he does none of it any more */
 void SF_Forget(const edict_t *ent);
 

@@ -99,6 +99,8 @@ static struct
 	char nextmap[32];
 	sf_ride_t rides[RIDES]; /* (later than the rest: saved games had none) */
 	sf_counts_t counts;
+	float camera_time; /* (since when; new at the end, for saved games) */
+	int lost, may_lose; /* (those who were not to die) */
 } sf_play;
 
 /* (what is read from files, again when a level is loaded) */
@@ -297,6 +299,34 @@ SF_OrderDone(sf_order_t *order)
 	SF_Signal(order->script, order->var);
 }
 
+/* (he cannot: who waits for it is not to wait for ever) */
+void
+SF_OrdersEnd(const edict_t *ent)
+{
+	sf_order_t *order;
+
+	while ((order = SF_Orders(ent)) != NULL)
+	{
+		SF_OrderDone(order);
+	}
+}
+
+/* Who shoots in a scene shoots for the look of it: somebody else in it, who
+ * has something to do yet, is hurt only if he is whom it is meant for. */
+qboolean
+SF_Spared(const edict_t *targ, const edict_t *attacker)
+{
+	const sf_order_t *order;
+
+	if (!sf_play.cinematic || (targ == attacker) || !(attacker->svflags & SVF_MONSTER) || !SF_Orders(targ))
+	{
+		return false;
+	}
+
+	order = SF_Orders(attacker);
+	return !order || (order->target != (int)(targ - g_edicts));
+}
+
 qboolean
 SF_InScene(void)
 {
@@ -386,6 +416,40 @@ SF_Message(int id)
 	char line[512];
 
 	return SF_Line(id, line, sizeof(line)) ? G_CopyString(line) : NULL;
+}
+
+void
+SF_Tell(edict_t *who, int id)
+{
+	char line[256];
+
+	if (SF_Line(id, line, sizeof(line)))
+	{
+		gi.centerprintf(who, "%s", line);
+	}
+}
+
+/* Who is not to die: those a level is about, and who is with him or has
+ * nothing to do with it. When it was too many of them - for every level says
+ * how many, three if it does not - he has failed. */
+void
+SF_MayLose(int friends)
+{
+	sf_play.lost = 0;
+	sf_play.may_lose = friends ? friends : 3;
+}
+
+void
+SF_FriendLost(void)
+{
+	sf_play.lost++;
+}
+
+void
+SF_AllLost(void)
+{
+	sf_play.may_lose = (sf_play.may_lose < 0) ? 1 : sf_play.may_lose;
+	sf_play.lost = sf_play.may_lose;
 }
 
 /* A credit is no text but "x;y;hold;in;out;r;g;b;picture", x and y in
@@ -998,7 +1062,7 @@ SF_CameraUse(edict_t *self, edict_t *other, edict_t *activator)
 	sf_play.camera = number;
 	sf_play.camera_for = ((self->spawnflags & 1) && activator && activator->client) ?
 		(int)(activator - g_edicts) : 0;
-	sf_play.busy_time = level.time;
+	sf_play.busy_time = sf_play.camera_time = level.time;
 	thing = self->target ? G_Find(NULL, FOFS(targetname), self->target) : NULL;
 	sf_play.looks_at = thing ? (int)(thing - g_edicts) : 0;
 
@@ -1019,10 +1083,30 @@ SF_Held(const edict_t *ent)
 void
 SF_SkipScene(void)
 {
-	if (sf_play.cinematic && (level.time > sf_play.scene_time + 1))
+	if (sf_play.cinematic)
 	{
-		sf_play.skip = 1;
+		sf_play.skip = sf_play.skip || (level.time > sf_play.scene_time + 1);
 	}
+	else if (sf_play.camera && (level.time > sf_play.camera_time + 0.3f))
+	{
+		SF_CameraOff();
+	}
+}
+
+/* He is hurt: he does not look at a monitor (4) any longer. False: it is a
+ * scene he looks at, and nothing hurts him. */
+qboolean
+SF_LooksUp(void)
+{
+	edict_t *camera = SF_Entity(sf_play.camera);
+
+	if (sf_play.cinematic || !camera || (camera->volume != 4))
+	{
+		return false;
+	}
+
+	SF_CameraOff();
+	return true;
 }
 
 /* Called for each player last of all: what a camera sees, and what is over
@@ -1038,6 +1122,13 @@ SF_View(edict_t *ent)
 
 	SF_SoundsFrame(ent);
 	SF_GogglesFrame(ent);
+
+	if ((sf_play.may_lose > 0) && (sf_play.lost >= sf_play.may_lose) && !deathmatch->value &&
+		!level.intermissiontime && !sf_play.cinematic && (ent->health > 0))
+	{
+		SF_MissionFailed();
+		T_Damage(ent, ent, ent, vec3_origin, ent->s.origin, vec3_origin, 100000, 0, DAMAGE_NO_PROTECTION, MOD_TRIGGER_HURT);
+	}
 	ps->stats[STAT_H2_CAMERA] = 0;
 	ps->pmove.pm_flags &= ~PMF_NO_PREDICTION;
 
@@ -1779,7 +1870,7 @@ SF_DoAct(sf_run_t *run)
 		item = SF_Pop(run);
 		SF_Vector(&item, order.to);
 		order.goes = 1;
-		order.absolute = (flags & 0x20) != 0;
+		order.absolute = (flags & 0x20) ? ORDER_THERE : 0;
 	}
 
 	if (flags & 2)
@@ -1814,6 +1905,7 @@ SF_DoAct(sf_run_t *run)
 	}
 
 	order.act = i;
+	order.absolute |= ((flags & 0x100) && order.target) ? ORDER_KILLS : 0;
 	order.script = run->slot;
 	order.var = signal.var;
 
@@ -2905,6 +2997,7 @@ SF_LevelScript(const char *name)
 
 	SF_AddPackage(level.mapname);
 	SF_AddPackage("general");
+	SF_AddPackage("singleplr");
 	SF_LoadBriefing();
 
 	if (!name)

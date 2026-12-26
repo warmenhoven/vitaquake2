@@ -1519,6 +1519,7 @@ static void
 SF_ActFire(edict_t *self)
 {
 	const sf_order_t *order = SF_Orders(self);
+	edict_t *target = (order && order->target) ? &g_edicts[order->target] : NULL;
 	vec3_t forward, start, dir;
 
 	AngleVectors(self->s.angles, forward, NULL, NULL);
@@ -1531,6 +1532,20 @@ SF_ActFire(edict_t *self)
 		VectorSubtract(order->to, start, dir);
 		dir[2] += order->target ? 14 : 0;
 		VectorNormalize(dir);
+	}
+
+	/* (one shot is enough for whom he is to kill, on his knees or not) */
+	if (target && (order->absolute & ORDER_KILLS) && target->inuse && !target->client && (target->health > 0) && visible(self, target))
+	{
+		target->health = 1;
+		SF_ShootAt(self, start, dir);
+
+		if (target->inuse && (target->health > 0))
+		{
+			T_Damage(target, self, self, dir, target->s.origin, dir, 10, 2, DAMAGE_BULLET | DAMAGE_NO_PROTECTION, MOD_MACHINEGUN);
+		}
+
+		return;
 	}
 
 	SF_ShootAt(self, start, dir);
@@ -1728,10 +1743,10 @@ SF_BeginAct(edict_t *self, sf_order_t *order)
 
 	order->begun = 1;
 
-	if (order->goes && !order->absolute)
+	if (order->goes && !(order->absolute & ORDER_THERE))
 	{
 		VectorAdd(self->s.origin, order->to, order->to);
-		order->absolute = 1;
+		order->absolute |= ORDER_THERE;
 	}
 
 	if (target && (!target->inuse || ((target->health <= 0) && strcmp(target->classname, "info_notnull"))))
@@ -2533,6 +2548,54 @@ SF_TearsApart(const edict_t *self)
 	}
 }
 
+#define SF_HOSTAGE 16384
+
+/* (who has nothing to do with it, and then who is with him) */
+#define SF_BUDDIES 10
+static const char *sf_spared[] = { "m_nyc_ebum", "m_irq_eman1", "m_sib_escientist1", "m_irq_moilworker",
+	"m_irq_mman2", "m_kos_mmechanic", "m_tok_mman2", "m_sib_mmechanic", "m_irq_fwoman1", "m_irq_fwoman2",
+	"m_x_mmerc", "m_x_msam", "m_x_ftaylor", "m_nyc_mswatleader", "m_kos_mklaleader", NULL };
+
+/* (its place in a list and one, or 0) */
+static int
+SF_IsOneOf(const edict_t *ent, const char **list)
+{
+	int i;
+
+	for (i = 0; list[i]; i++)
+	{
+		if (!strcmp(ent->classname, list[i]))
+		{
+			return i + 1;
+		}
+	}
+
+	return 0;
+}
+
+/* The player is told whom he hits (strip/singleplr.sp). */
+void
+SF_FriendHit(const edict_t *targ, edict_t *attacker)
+{
+	int which;
+
+	if (!attacker->client || (targ->health <= 0) || !SF_Person(targ))
+	{
+		return;
+	}
+
+	which = SF_IsOneOf(targ, sf_spared);
+
+	if (P_FLAGS(targ) & SF_HOSTAGE)
+	{
+		SF_Tell(attacker, 0x600);
+	}
+	else if (which)
+	{
+		SF_Tell(attacker, (which > SF_BUDDIES) ? 0x601 : 0x60E);
+	}
+}
+
 void
 SF_PersonDie(edict_t *self, edict_t *inflictor, edict_t *attacker, int damage,
 		vec3_t point)
@@ -2551,7 +2614,7 @@ SF_PersonDie(edict_t *self, edict_t *inflictor, edict_t *attacker, int damage,
 		return;
 	}
 
-	SF_Forget(self);
+	SF_OrdersEnd(self);
 	behind = attacker && (attacker != self) && SF_Behind(self, attacker);
 	self->deadflag = DEAD_DEAD;
 	self->takedamage = DAMAGE_YES;
@@ -2562,6 +2625,15 @@ SF_PersonDie(edict_t *self, edict_t *inflictor, edict_t *attacker, int damage,
 	self->maxs[2] = -12;
 	self->monsterinfo.aiflags &= AI_GOOD_GUY;
 	self->use = NULL;
+
+	if (attacker && attacker->client && strstr(self->classname, "mswat") && !(P_FLAGS(self) & 65536))
+	{
+		SF_AllLost();
+	}
+	else if ((P_FLAGS(self) & SF_HOSTAGE) || (attacker && attacker->client && SF_IsOneOf(self, sf_spared)))
+	{
+		SF_FriendLost();
+	}
 
 	if (attacker && attacker->client && !SF_IsBeast(SF_Person(self)))
 	{
@@ -2902,7 +2974,7 @@ SF_SpawnPerson(edict_t *ent)
 		VectorSet(ent->mins, -20, -20, -20);
 		VectorSet(ent->maxs, 20, 20, 20);
 		ent->viewheight = 14;
-		SF_Resize(ent, (ent->spawnflags & FLAG_SIZE) ? 1 : 1 + random() * 0.15f);
+		SF_Resize(ent, (P_FLAGS(ent) & FLAG_SIZE) ? 1 : 1 + random() * 0.15f);
 	}
 	else if (who->body == 'b')
 	{

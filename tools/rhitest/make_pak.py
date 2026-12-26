@@ -26,7 +26,8 @@ import struct
 import sys
 
 # (Soldier of Fortune's layout)
-SOF_MODES = ('sof', 'sofbare', 'sofman', 'sofpast', 'soffoe', 'sofscene', 'sofsound', 'sofeffect', 'sofequip', 'sofmission', 'sofdog', 'sofmenu', 'sofpage', 'sofhead', 'sofarm', 'sofblown', 'sofgren', 'sofbreak', 'soflamp', 'sofgun', 'sofdekker', 'sofuse', 'sofgone')
+SOF_MODES = ('sof', 'sofbare', 'sofman', 'sofpast', 'soffoe', 'sofscene', 'sofsound', 'sofeffect', 'sofequip', 'sofmission', 'sofdog', 'sofmenu', 'sofpage', 'sofhead', 'sofarm', 'sofblown', 'sofgren', 'sofbreak', 'soflamp', 'sofgun', 'sofdekker', 'sofuse', 'sofgone',
+             'soforder', 'sofkill', 'sofhostage', 'sofhostages', 'sofmonitor', 'sofbang', 'sofsides', 'sofbody')
 
 
 def pcx(width, height, pixels, palette):
@@ -425,6 +426,30 @@ def sof_gone():
         ('push', 'disconnect;intermission endgame'), (49,), (20,))
 
 
+def sof_order():
+    """What soforder's man is told: to walk to where he never gets; when he
+    is done with that, line 1 of box.sp is said."""
+    def name(kind, what, type_, index):
+        return (kind, what + b'\0' + bytes([type_]) + struct.pack('<i', index))
+    return script(
+        name(0, b'there', 0, 0), name(2, b'man', 3, 1),
+        ('push', 'him'), (17, b'\x07\x00'), ('var', 1), (7,),
+        ('var', 1), ('push', 51), ('push', (2000.0, 0.0, -30.0)), ('var', 0), (33, struct.pack('<i', 44)),
+        ('var', 0), (23, b'\x81'),
+        ('push', 200 * 256 + 1), (29, b'\0'), (20,))
+
+
+def sof_kill():
+    """What sofkill's man is told: to shoot the other, who is to die of it."""
+    def name(kind, what, type_, index):
+        return (kind, what + b'\0' + bytes([type_]) + struct.pack('<i', index))
+    return script(
+        name(2, b'man', 3, 0), name(2, b'other', 3, 1),
+        ('push', 'him'), (17, b'\x07\x00'), ('var', 0), (7,),
+        ('push', 'other'), (17, b'\x07\x00'), ('var', 1), (7,),
+        ('var', 0), ('push', 58), ('var', 1), (33, struct.pack('<i', 384)), (20,))
+
+
 def box_map(mode=''):
     """maps/box.bsp: a room of six walls, 256 units a side and 128 high,
     with a player start in it. One empty leaf, a solid one behind each wall
@@ -779,6 +804,60 @@ def box_map(mode=''):
                                         b'"classname" "m_irq_msoldier2b"\n"origin" "40 0 -30"\n"angle" "0"\n"spawnflags" "6"\n"targetname" "him"\n"killtarget" "gone"\n}\n'
                                         b'{\n"classname" "script_runner"\n"origin" "0 0 0"\n"targetname" "gone"\n"script" "rhitest/gone"')
             assert b'rhitest/gone' in entities
+        if mode in ('soforder', 'sofkill', 'sofhostage', 'sofhostages'):
+            # (one who is not to die, in a level where one is one too many;
+            # and in one that does not say)
+            entities = entities.replace(b'"classname" "misc_iraq_pottery"\n"origin" "40 30 -40"',
+                                        b'"classname" "m_irq_msoldier2b"\n"origin" "40 0 -30"\n"angle" "0"\n"spawnflags" "6"\n"targetname" "him"\n}\n'
+                                        b'{\n"classname" "script_runner"\n"origin" "0 0 0"\n"targetname" "begin"\n"script" "rhitest/order"\n}\n'
+                                        b'{\n"classname" "trigger_always"\n"origin" "0 0 0"\n"target" "begin"\n"delay" "1"'
+                                        if mode in ('soforder', 'sofkill') else
+                                        b'"classname" "m_irq_msoldier2b"\n"origin" "40 0 -30"\n"angle" "0"\n"spawnflags" "16390"')
+            assert b'"spawnflags" "6"' in entities or b'16390' in entities
+            if mode == 'sofkill':
+                entities = entities.rstrip(b'\0') + (
+                    b'{\n"classname" "m_irq_msoldier2b"\n"origin" "40 90 -30"\n"angle" "0"\n"spawnflags" "6"\n"health" "5000"\n"targetname" "other"\n"killtarget" "said"\n}\n'
+                    b'{\n"classname" "script_runner"\n"origin" "0 0 0"\n"targetname" "said"\n"script" "rhitest/dead"\n}\n\0')
+            if mode == 'sofhostage':
+                entities = entities.replace(b'"classname" "worldspawn"', b'"classname" "worldspawn"\n"maxDeadHostages" "1"', 1)
+                assert b'maxDeadHostages' in entities
+        if mode in ('sofmonitor', 'sofbang'):
+            # (a monitor is looked at from the first second on, by who stands
+            # where the use key says something; and there is a bang)
+            a = entities.index(b'{\n"classname" "func_breakable_brush"')
+            entities = entities[:a] + entities[entities.index(b'}\n', a) + 2:]
+            entities = entities.rstrip(b'\0') + (
+                b'{\n"classname" "trigger_once"\n"model" "*1"\n"origin" "-164 0 0"\n"spawnflags" "8"\n"target" "said"\n}\n'
+                b'{\n"classname" "trigger_relay"\n"origin" "0 0 0"\n"targetname" "said"\n"message" "He uses it."\n}\n'
+                b'{\n"classname" "func_remote_camera"\n"origin" "60 60 30"\n"volume" "4"\n"targetname" "begin"\n"target" "there"\n}\n'
+                b'{\n"classname" "info_notnull"\n"origin" "0 0 0"\n"targetname" "there"\n}\n'
+                b'{\n"classname" "trigger_always"\n"origin" "0 0 0"\n"target" "begin"\n"delay" "1"\n}\n')
+            if mode == 'sofbang':
+                entities += (b'{\n"classname" "target_explosion"\n"origin" "-20 0 -20"\n"dmg" "60"\n"targetname" "bang"\n}\n'
+                             b'{\n"classname" "trigger_always"\n"origin" "0 0 0"\n"target" "bang"\n"delay" "2"\n}\n')
+            entities += b'\0'
+        if mode == 'sofbody':
+            # (a door that slides away from between the player and somebody,
+            # over one who lies there dead)
+            a = entities.index(b'{\n"classname" "func_breakable_brush"')
+            entities = entities[:a] + entities[entities.index(b'}\n', a) + 2:]
+            entities = entities.replace(b'"classname" "misc_iraq_pottery"\n"origin" "40 30 -40"',
+                                        b'"classname" "m_irq_msoldier2b"\n"origin" "90 0 -30"\n"angle" "0"\n"spawnflags" "6"\n"killtarget" "said"\n}\n'
+                                        b'{\n"classname" "m_irq_msoldier2b"\n"origin" "40 80 -30"\n"spawnflags" "65536"\n}\n'
+                                        b'{\n"classname" "trigger_relay"\n"origin" "0 0 0"\n"targetname" "said"\n"message" "The way is free."\n}\n'
+                                        b'{\n"classname" "func_door"\n"model" "*1"\n"origin" "-60 0 0"\n"angle" "90"\n"wait" "-1"\n"targetname" "slide"\n}\n'
+                                        b'{\n"classname" "trigger_always"\n"origin" "0 0 0"\n"target" "slide"\n"delay" "1"')
+            assert b'"targetname" "slide"' in entities
+        if mode == 'sofsides':
+            # (what is for the key on this side of a door, between two that
+            # are on the other)
+            a = entities.index(b'{\n"classname" "func_breakable_brush"')
+            entities = entities[:a] + entities[entities.index(b'}\n', a) + 2:]
+            entities = entities.rstrip(b'\0') + b''.join(
+                b'{\n"classname" "trigger_multiple"\n"model" "*1"\n"origin" "%d 0 0"\n"spawnflags" "8"\n"target" "%s"\n}\n' % what
+                for what in ((-190, b'locked'), (-148, b'opens'), (-190, b'locked'))) + (
+                b'{\n"classname" "trigger_relay"\n"origin" "0 0 0"\n"targetname" "locked"\n"message" "It is locked."\n}\n'
+                b'{\n"classname" "trigger_relay"\n"origin" "0 0 0"\n"targetname" "opens"\n"message" "It opens."\n}\n\0')
         if mode == 'sofuse':
             # (where the player stands, two that the key is for: the first
             # says a line of the level's file and unlocks a pair of doors
@@ -1347,6 +1426,18 @@ def main():
                     (4, b'50;50;3;1;0.5;255;255;255;console/conchars')))
         if mode == 'sofgone':
             files['ds/rhitest/gone.os'] = sof_gone()
+        if mode == 'sofkill':
+            files['ds/rhitest/order.os'] = sof_kill()
+            files['ds/rhitest/dead.os'] = script(('push', 200 * 256 + 1), (29, b'\0'), (20,))
+            files['strip/box.sp'] = (b'VERSION 1\r\nID 200\r\nREFERENCE BOX\r\n'
+                                     b'INDEX 1\r\n{\r\n   REFERENCE L1\r\n   TEXT_ENGLISH "The other is dead."\r\n}\r\n')
+        if mode == 'soforder':
+            files['ds/rhitest/order.os'] = sof_order()
+            files['strip/box.sp'] = (b'VERSION 1\r\nID 200\r\nREFERENCE BOX\r\n'
+                                     b'INDEX 1\r\n{\r\n   REFERENCE L1\r\n   TEXT_ENGLISH "He is done."\r\n}\r\n')
+        if mode in ('sofhostage', 'sofhostages'):
+            files['strip/singleplr.sp'] = (b'VERSION 1\r\nID 6\r\nREFERENCE SINGLEPLR\r\n'
+                                           b'INDEX 0\r\n{\r\n   REFERENCE HOSTAGE_HIT\r\n   TEXT_ENGLISH "Not her."\r\n}\r\n')
         if mode == 'sofuse':
             files['strip/box.sp'] = (b'VERSION 1\r\nID 200\r\nREFERENCE BOX\r\n'
                                      b'INDEX 1\r\n{\r\n   REFERENCE L1\r\n   TEXT_ENGLISH "It is unlocked."\r\n}\r\n')
